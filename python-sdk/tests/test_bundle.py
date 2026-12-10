@@ -35,6 +35,8 @@ def test_rejects_unknown_keys_and_bad_name(tmp_path):
         bundle.load_config(write_project(tmp_path, '[tool.tauri-runtime.build]\nnam = "x"\n'))
     with pytest.raises(bundle.BuildError, match="name"):
         bundle.load_config(write_project(tmp_path, '[tool.tauri-runtime.build]\nname = "a/b"\n'))
+    with pytest.raises(bundle.BuildError, match="name"):
+        bundle.load_config(write_project(tmp_path), name="a/b")
 
 
 def test_executable_name():
@@ -49,7 +51,7 @@ def test_nuitka_command(tmp_path):
     assert "--standalone" in cmd
     assert "--remove-output" in cmd
     assert f"--output-dir={tmp_path}" in cmd
-    assert "--output-filename=py-backend" in cmd
+    assert "--output-filename=runtime" in cmd
     assert cmd[-3:] == ["--lto=no", "--jobs=2", "main.py"]
 
 
@@ -93,13 +95,22 @@ def fake_nuitka(returncode: int = 0):
 def test_build_moves_dist_into_output(tmp_path, monkeypatch):
     monkeypatch.setattr(bundle, "nuitka_available", lambda: True)
     project = write_project(tmp_path)
-    stale = project / "dist" / "py-backend" / "stale.txt"
+    stale = project / "dist" / "runtime" / "stale.txt"
     stale.parent.mkdir(parents=True)
     stale.write_text("old")
     exe = bundle.build(project, run=fake_nuitka())
-    assert exe == project / "dist" / "py-backend" / bundle.executable_name("py-backend")
+    assert exe == project / "dist" / "runtime" / bundle.executable_name("runtime")
     assert exe.read_text() == "bin"
     assert not stale.exists()
+
+
+def test_build_name_override(tmp_path, monkeypatch):
+    monkeypatch.setattr(bundle, "nuitka_available", lambda: True)
+    project = write_project(tmp_path, '[tool.tauri-runtime.build]\nname = "configured"\n')
+    exe = bundle.build(project, run=fake_nuitka(), name="custom")
+    assert exe == project / "dist" / "custom" / bundle.executable_name("custom")
+    assert exe.read_text() == "bin"
+    assert not (project / "dist" / "configured").exists()
 
 
 def test_build_failure_keeps_no_output(tmp_path, monkeypatch):
@@ -107,7 +118,7 @@ def test_build_failure_keeps_no_output(tmp_path, monkeypatch):
     project = write_project(tmp_path)
     with pytest.raises(bundle.BuildError, match="exit code 3"):
         bundle.build(project, run=fake_nuitka(3))
-    assert not (project / "dist" / "py-backend").exists()
+    assert not (project / "dist" / "runtime").exists()
 
 
 def test_missing_nuitka_and_entry(tmp_path, monkeypatch):
@@ -119,6 +130,18 @@ def test_missing_nuitka_and_entry(tmp_path, monkeypatch):
     (project / "main.py").unlink()
     with pytest.raises(bundle.BuildError, match="main.py"):
         bundle.build(project)
+
+
+def test_main_passes_build_name_override(tmp_path, monkeypatch):
+    captured = {}
+
+    def fake_build(project, extra, name=None):
+        captured.update(project=project, extra=extra, name=name)
+        return tmp_path / "dist" / "custom" / "custom"
+
+    monkeypatch.setattr(cli, "build", fake_build)
+    assert cli.main(["build", "--project", str(tmp_path), "--name", "custom", "--", "--jobs=2"]) == 0
+    assert captured == {"project": tmp_path.resolve(), "extra": ["--jobs=2"], "name": "custom"}
 
 
 def test_main_reports_errors(tmp_path, capsys):

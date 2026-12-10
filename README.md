@@ -115,7 +115,7 @@ shows what has actually been tested; contributions that test the remaining platf
 | --- | --- | --- |
 | Default interpreter | `python3` | `python` |
 | Project virtual environment | `src-python/.venv/bin/python` | `src-python\.venv\Scripts\python.exe` |
-| Packaged executable | `<resources>/py-backend/py-backend` | `<resources>\py-backend\py-backend.exe` |
+| Packaged executable | `<resources>/runtime/runtime` | `<resources>\runtime\runtime.exe` |
 | Console window | Not applicable | Hidden: the backend is started without a console window |
 
 ### Notes
@@ -126,7 +126,7 @@ shows what has actually been tested; contributions that test the remaining platf
 - **Mobile isn't supported.** iOS and Android don't allow an app to start a Python child process,
   which this plugin's architecture depends on.
 - **Code signing.** Signing and notarizing the packaged backend are not handled yet. On macOS the
-  executable and libraries inside `py-backend/` have to be signed along with the app before
+  executable and libraries inside `runtime/` have to be signed along with the app before
   notarization. On Windows, unsigned executables may trigger SmartScreen warnings.
 
 ## Quick start
@@ -562,7 +562,7 @@ tauri::Builder::default()
     .plugin(
         tauri_plugin_py_runtime::Builder::new()
             .script("../src-python/main.py")
-            .bundle("py-backend")
+            .bundle("runtime")
             .build(),
     )
 ```
@@ -596,7 +596,7 @@ keys are rejected so that a typo fails at startup instead of being silently igno
     "py-runtime": {
       "python": "python3",
       "script": "../src-python/main.py",
-      "bundle": "py-backend",
+      "bundle": "runtime",
       "args": ["--verbose"],
       "invokeTimeoutMs": 30000,
       "shutdownTimeoutMs": 3000,
@@ -658,15 +658,24 @@ packaging by hand:
    ```toml
    [tool.tauri-runtime.build]
    entry = "main.py"      # entry script
-   name = "py-backend"    # executable and folder name
+   name = "runtime"       # executable and folder name
    output = "dist"        # output directory
    nuitka-args = []       # extra Nuitka arguments, e.g. ["--include-data-dir=assets=assets"]
    harden = true          # enable the hardening plugin, see Hardening
    ```
 
-   `uv run tauri-runtime build` produces `dist/py-backend/py-backend` (`py-backend.exe` on
-   Windows). Arguments after `--` are passed to Nuitka. The build runs in a temporary directory
-   and replaces the previous output only if it succeeds.
+   ```bash
+   # Default: dist/runtime/runtime (runtime.exe on Windows)
+   uv run tauri-runtime build
+
+   # Custom name: dist/my-backend/my-backend (my-backend.exe on Windows)
+   uv run tauri-runtime build --name my-backend
+   ```
+
+   `--name` overrides the configured `name` for a single build. Arguments after `--` are passed
+   to Nuitka. The build runs in a temporary directory and replaces the previous output only if it
+   succeeds. When using a custom name, use the same value in `bundle.resources` and Rust's
+   `.bundle(...)`.
 
 3. **Build before the app and bundle the output** as a resource in `tauri.conf.json`.
    `beforeBuildCommand` runs in the directory that contains `src-tauri`:
@@ -677,7 +686,7 @@ packaging by hand:
        "beforeBuildCommand": "pnpm build && cd src-python && uv run tauri-runtime build"
      },
      "bundle": {
-       "resources": { "../src-python/dist/py-backend/": "py-backend/" }
+       "resources": { "../src-python/dist/runtime/": "runtime/" }
      }
    }
    ```
@@ -687,7 +696,7 @@ packaging by hand:
 
    ```rust
    fn main() {
-       std::fs::create_dir_all("../src-python/dist/py-backend").expect("failed to create the Python bundle directory");
+       std::fs::create_dir_all("../src-python/dist/runtime").expect("failed to create the Python bundle directory");
        tauri_build::build()
    }
    ```
@@ -697,7 +706,7 @@ packaging by hand:
    ```rust
    tauri_plugin_py_runtime::Builder::new()
        .script("../src-python/main.py") // debug builds
-       .bundle("py-backend")            // release builds: <resources>/py-backend/py-backend
+       .bundle("runtime")               // release builds: <resources>/runtime/runtime
        .build()
    ```
 

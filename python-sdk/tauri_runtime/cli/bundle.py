@@ -22,6 +22,7 @@ from typing import Any
 from ..hardening import plugin_path
 
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
+DEFAULT_NAME = "runtime"
 KEYS = frozenset({"entry", "name", "output", "nuitka-args", "harden"})
 
 # 构建时把项目根传给加固插件，让它知道哪些模块算使用方自己的源码。
@@ -46,14 +47,14 @@ class BuildConfig:
     """
 
     entry: str = "main.py"
-    name: str = "py-backend"
+    name: str = DEFAULT_NAME
     output: str = "dist"
     nuitka_args: tuple[str, ...] = ()
     harden: bool = True
 
 
-def load_config(project: Path) -> BuildConfig:
-    """读取项目的打包配置；缺少配置段时使用默认值，未知键或非法值抛出 `BuildError`。"""
+def load_config(project: Path, name: str | None = None) -> BuildConfig:
+    """读取项目的打包配置；`name` 可覆盖配置中的产物名，未知键或非法值抛出 `BuildError`。"""
     pyproject = project / "pyproject.toml"
     if not pyproject.is_file():
         raise BuildError(f"{pyproject} not found; run inside your Python project or pass --project")
@@ -65,7 +66,7 @@ def load_config(project: Path) -> BuildConfig:
         raise BuildError(f"unknown keys in [tool.tauri-runtime.build]: {', '.join(sorted(unknown))}")
     config = BuildConfig(
         entry=str(table.get("entry", BuildConfig.entry)),
-        name=str(table.get("name", BuildConfig.name)),
+        name=str(name if name is not None else table.get("name", BuildConfig.name)),
         output=str(table.get("output", BuildConfig.output)),
         nuitka_args=tuple(str(a) for a in table.get("nuitka-args", ())),
         harden=bool(table.get("harden", BuildConfig.harden)),
@@ -118,6 +119,7 @@ def build(
     project: Path,
     extra: Sequence[str] = (),
     run: Callable[..., subprocess.CompletedProcess[Any]] = subprocess.run,
+    name: str | None = None,
 ) -> Path:
     """编译项目并将产物整理到 `<output>/<name>`，返回可执行文件路径。
 
@@ -127,11 +129,12 @@ def build(
         project: Python 项目目录（包含 `pyproject.toml`）。
         extra: 追加给 Nuitka 的命令行参数。
         run: 执行子进程的函数，测试时可替换。
+        name: 覆盖 `pyproject.toml` 中的可执行文件名与产物目录名。
 
     Raises:
         BuildError: 配置错误、缺少 Nuitka 或入口脚本，或 Nuitka 以非零退出码结束。
     """
-    config = load_config(project)
+    config = load_config(project, name)
     if not nuitka_available():
         raise BuildError("Nuitka is not installed in this environment; run `uv add --dev nuitka`")
     if not (project / config.entry).is_file():

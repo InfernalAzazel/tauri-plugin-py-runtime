@@ -38,6 +38,7 @@ def parser() -> argparse.ArgumentParser:
 
     build_parser = commands.add_parser("build", help="package the Python backend with Nuitka (standalone)")
     build_parser.add_argument("--project", type=Path, default=Path.cwd(), help="Python project directory")
+    build_parser.add_argument("--name", help="override the executable and output directory name")
 
     init_parser = commands.add_parser("init", help="add a Python backend (src-python) to an existing Tauri project")
     init_parser.add_argument("--project", type=Path, default=Path.cwd(), help="Tauri project root")
@@ -62,7 +63,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     options = parser().parse_args(args)
     try:
         if options.command == "build":
-            print(f"tauri-runtime: built {build(options.project.resolve(), extra)}")
+            print(f"tauri-runtime: built {build(options.project.resolve(), extra, name=options.name)}")
         elif options.command == "init":
             project = options.project.resolve()
             report(project, init(project, source_of(options), force=options.force))

@@ -43,7 +43,7 @@ def test_patch_tauri_conf_appends_build_step_and_resources():
     conf = json.loads(text)
     assert hints == []
     assert conf["build"]["beforeBuildCommand"] == f"pnpm build && {scaffold.BUILD_STEP}"
-    assert conf["bundle"]["resources"] == {"../src-python/dist/py-backend/": "py-backend/"}
+    assert conf["bundle"]["resources"] == {"../src-python/dist/runtime/": "runtime/"}
     assert conf["bundle"]["icon"] == ["icons/icon.png"]
     assert scaffold.patch_tauri_conf(text) == (text, [])
 
@@ -52,7 +52,7 @@ def test_patch_tauri_conf_fills_empty_and_merges_map():
     conf = {"build": {"beforeBuildCommand": ""}, "bundle": {"resources": {"a/": "b/"}}}
     patched = json.loads(scaffold.patch_tauri_conf(json.dumps(conf))[0])
     assert patched["build"]["beforeBuildCommand"] == scaffold.BUILD_STEP
-    assert patched["bundle"]["resources"] == {"a/": "b/", "../src-python/dist/py-backend/": "py-backend/"}
+    assert patched["bundle"]["resources"] == {"a/": "b/", "../src-python/dist/runtime/": "runtime/"}
 
 
 def test_patch_tauri_conf_hints_for_unsupported_forms():
@@ -90,7 +90,7 @@ def test_patch_build_rs_creates_bundle_dir_first():
     text = scaffold.patch_build_rs(BUILD_RS)
     assert text is not None
     lines = text.splitlines()
-    assert lines[2].startswith('    std::fs::create_dir_all("../src-python/dist/py-backend")')
+    assert lines[2].startswith('    std::fs::create_dir_all("../src-python/dist/runtime")')
     assert lines[3] == "    tauri_build::build()"
     assert scaffold.patch_build_rs(text) == text
     assert scaffold.patch_build_rs("fn main() {}\n") is None
@@ -138,7 +138,7 @@ def test_pyproject_toml_per_source():
     registry = tomllib.loads(templates.pyproject_toml(Source()))
     assert registry["project"]["dependencies"] == ["tauri-runtime"]
     assert registry["dependency-groups"]["dev"] == ["nuitka"]
-    assert registry["tool"]["tauri-runtime"]["build"]["name"] == "py-backend"
+    assert registry["tool"]["tauri-runtime"]["build"]["name"] == "runtime"
     assert "sources" not in registry["tool"]["uv"]
 
     git = tomllib.loads(templates.pyproject_toml(Source("git")))

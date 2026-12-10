@@ -15,4 +15,4 @@ package = false
 tauri-runtime = { path = "../../../python-sdk", editable = true }
 
 [tool.tauri-runtime.build]
-name = "py-backend"
+name = "runtime"

@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+from .bundle import DEFAULT_NAME
+
 if TYPE_CHECKING:
     from .scaffold import Source
 
 REPO_URL = "https://github.com/InfernalAzazel/tauri-plugin-py-runtime"
-BUNDLE_NAME = "py-backend"
+BUNDLE_NAME = DEFAULT_NAME
 BUNDLE_DIR = f"../src-python/dist/{BUNDLE_NAME}"
 
 MAIN_PY = '''\
